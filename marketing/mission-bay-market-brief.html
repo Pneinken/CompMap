@@ -942,9 +942,12 @@
       '</div>';
   }
 
-  // Source of truth: every property in the brief, with the precise address
-  // we geocode against Mapbox at page load. Fallback coords are baked in so
-  // the map renders instantly and degrades gracefully if Mapbox is offline.
+  // Baked-in fallback data. At page load we try to pull live data from a
+  // published Google Sheet (see SHEET_CSV_URL below); if that succeeds it
+  // replaces this array AND re-renders the sidebar cards. If the sheet is
+  // unset or unreachable, the page falls back to exactly what's baked in here,
+  // so it always renders. Each property carries the precise address we geocode
+  // against Mapbox, plus fallback coords so the map degrades gracefully offline.
   const PROPERTIES = [
     { id: "pear", type: "you",   label: "PEAR",
       q: "1800 Owens Street, San Francisco, CA 94158",
@@ -1005,8 +1008,148 @@
       tip: "Nudge · 29,544 SF sublease · 1800 Owens St (in your building)" },
   ];
 
+  // Live data lives here. Mutable so the Google Sheet can replace it.
+  let properties = PROPERTIES;
+
   const PEAR_INDEX = 0;
   const PROX = [-122.39, 37.77];
+
+  // ---------------------------------------------------------------------------
+  // Google Sheet (live data)
+  // ---------------------------------------------------------------------------
+  // Paste the URL from Google Sheets → File → Share → Publish to web → CSV.
+  // It looks like:
+  //   https://docs.google.com/spreadsheets/d/e/2PACX-…/pub?gid=0&single=true&output=csv
+  // Leave blank to keep using the baked-in data above. Can also be supplied
+  // per-visit via #sheet=<url> or ?sheet=<url>, or in config.local.js as
+  // window.RESOURCE_SHEET_CSV_URL. See README for the column layout.
+  const BAKED_SHEET_CSV_URL = "";
+
+  const sheetHash  = location.hash.match(/(?:^|[#&])sheet=([^&]+)/);
+  const sheetQuery = new URLSearchParams(location.search).get("sheet");
+  const SHEET_CSV_URL =
+    (typeof window.RESOURCE_SHEET_CSV_URL === "string" && window.RESOURCE_SHEET_CSV_URL) ||
+    (sheetHash && decodeURIComponent(sheetHash[1])) ||
+    sheetQuery ||
+    BAKED_SHEET_CSV_URL ||
+    "";
+
+  // Minimal HTML escaping + a tiny **highlight** markup for notes/subs.
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function md(s) {
+    return esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="hi">$1</span>');
+  }
+  function num(v) {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // RFC-4180-ish CSV parser → array of row objects keyed by lowercased header.
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", inQ = false;
+    text = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQ = false;
+        } else field += c;
+      } else if (c === '"') {
+        inQ = true;
+      } else if (c === ",") {
+        row.push(field); field = "";
+      } else if (c === "\n") {
+        row.push(field); rows.push(row); row = []; field = "";
+      } else field += c;
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    if (!rows.length) return [];
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    return rows.slice(1)
+      .filter((r) => r.some((c) => c.trim() !== ""))
+      .map((r) => {
+        const o = {};
+        header.forEach((h, idx) => { o[h] = (r[idx] ?? "").trim(); });
+        return o;
+      });
+  }
+
+  async function loadSheet(url) {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error("sheet http " + r.status);
+    const rows = parseCSV(await r.text());
+    if (!rows.length) throw new Error("sheet returned no rows");
+    return rows;
+  }
+
+  // Sheet rows → map property objects (kept compatible with PROPERTIES shape).
+  function recordsToProperties(records) {
+    return records
+      .filter((r) => ["you", "avail", "comp"].includes((r.type || "").toLowerCase()))
+      .map((r) => {
+        const ox = num(r.offset_lng), oy = num(r.offset_lat);
+        const fx = num(r.fallback_lng), fy = num(r.fallback_lat);
+        return {
+          id: r.id, type: (r.type || "").toLowerCase(), label: r.label || "",
+          q: r.address || "", tip: r.tip || r.title || "",
+          offset: (ox !== null || oy !== null) ? [ox || 0, oy || 0] : null,
+          fallback: (fx !== null && fy !== null) ? [fx, fy] : null,
+        };
+      })
+      .filter((p) => p.q || p.fallback);
+  }
+
+  // Build one sidebar card from a sheet row.
+  function cardHTML(r) {
+    const isComp = (r.type || "").toLowerCase() === "comp";
+    const cls = isComp ? "comp" : "avail";
+    const stats = [[r.s1k, r.s1v], [r.s2k, r.s2v], [r.s3k, r.s3v], [r.s4k, r.s4v]]
+      .filter(([k, v]) => (k && k.trim()) || (v && v.trim()));
+    const statHTML = stats.map(([k, v], i) => {
+      let vcls = "v";
+      if (!isComp && i === 0) vcls = "v green";          // avail: in-band SF
+      else if (isComp && /rent/i.test(k || "")) vcls = "v gold"; // comp: rent
+      return `<div class="stat-cell"><span class="k">${esc(k)}</span>` +
+             `<span class="${vcls}">${esc(v)}</span></div>`;
+    }).join("");
+    const titleEm = (r.title_em && r.title_em.trim())
+      ? ` <em>· ${esc(r.title_em)}</em>` : "";
+    const tag = (r.tag && r.tag.trim())
+      ? `<div class="card-tag ${esc((r.tag_class || "").trim())}">${esc(r.tag)}</div>` : "";
+    const sub = (!isComp && r.sub && r.sub.trim())
+      ? `<div class="card-sub">${md(r.sub)}</div>` : "";
+    const note = (r.note && r.note.trim())
+      ? `<div class="note">${md(r.note)}</div>` : "";
+    return `
+      <div class="card">
+        <div class="pin-num ${cls}">${esc(r.label)}</div>
+        <div class="card-body">
+          <div class="card-head">
+            <div class="card-title">${esc(r.title)}${titleEm}</div>
+            ${tag}
+          </div>
+          ${sub}
+          ${statHTML ? `<div class="stats">${statHTML}</div>` : ""}
+          ${note}
+        </div>
+      </div>`;
+  }
+
+  // Replace the two sidebar lists (availabilities, then comparables) in place.
+  function renderSidebar(records) {
+    const lists = document.querySelectorAll(".sidebar .panel .panel-list");
+    if (lists.length < 2) return;
+    const avail = records.filter((r) => (r.type || "").toLowerCase() === "avail");
+    const comps = records.filter((r) => (r.type || "").toLowerCase() === "comp");
+    if (avail.length) lists[0].innerHTML = avail.map(cardHTML).join("");
+    if (comps.length) lists[1].innerHTML = comps.map(cardHTML).join("");
+  }
 
   // Persistent client-side cache so repeat opens don't re-hit Mapbox
   const CACHE_KEY = "rsrc:geocache:v2";
@@ -1034,15 +1177,18 @@
 
   async function resolveAll() {
     // Geocode in parallel; fall back to baked-in coords on failure
-    const tasks = PROPERTIES.map(async (p) => {
-      const live = await geocode(p.q);
+    const tasks = properties.map(async (p) => {
+      const live = p.q ? await geocode(p.q) : null;
       const base = live || p.fallback;
+      if (!base) { p.lngLat = null; return p; }
       const final = p.offset ? [base[0] + p.offset[0], base[1] + p.offset[1]] : base;
       p.lngLat = final;
       p.geocoded = !!live;
       return p;
     });
     await Promise.all(tasks);
+    // Drop anything we couldn't place (no geocode result and no fallback)
+    properties = properties.filter((p) => Array.isArray(p.lngLat));
   }
 
   function buildBounds(props) {
@@ -1128,12 +1274,30 @@
   }
 
   (async function init() {
+    // Pull live data from the published Google Sheet if one is configured.
+    // On any failure we keep the baked-in PROPERTIES + the static sidebar cards.
+    if (SHEET_CSV_URL) {
+      try {
+        const rows = await loadSheet(SHEET_CSV_URL);
+        const props = recordsToProperties(rows);
+        if (props.length) {
+          properties = props;
+          renderSidebar(rows);
+        }
+      } catch (err) {
+        console.warn("Google Sheet load failed; using baked-in data.", err);
+      }
+    }
+
     await resolveAll();
+
+    const pearIdx = Math.max(0, properties.findIndex((p) => p.type === "you"));
+    const anchor = (properties[pearIdx] && properties[pearIdx].lngLat) || PROX;
 
     const map = new mapboxgl.Map({
       container: "map",
       style: "mapbox://styles/mapbox/light-v11",
-      center: PROPERTIES[PEAR_INDEX].lngLat,
+      center: anchor,
       zoom: 14.4,
       attributionControl: true,
       cooperativeGestures: false,
@@ -1161,12 +1325,12 @@
         }
       }
 
-      const pear = PROPERTIES[PEAR_INDEX].lngLat;
+      const pear = anchor;
       addWalkRings(map, pear);
       addRingLabels(map, pear);
-      addMarkers(map, PROPERTIES);
+      addMarkers(map, properties);
 
-      const bounds = buildBounds(PROPERTIES);
+      const bounds = buildBounds(properties);
       map.fitBounds(bounds, { padding: { top: 80, right: 60, bottom: 90, left: 60 }, duration: 0 });
 
       // Slight extra zoom out so walk rings show

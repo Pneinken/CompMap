@@ -28,7 +28,11 @@ so the token can only be used from that origin.
   browser. The map loads tiles from Mapbox and geocodes every address
   against the Mapbox Geocoding API; results are cached in localStorage
   so re-opens are instant.
-- `config.example.js` — template for the local Mapbox token.
+- `data/properties.sample.csv` — starter dataset matching the baked-in
+  properties. Import into Google Sheets to drive the brief live (see
+  "Live data from a Google Sheet").
+- `config.example.js` — template for the local Mapbox token and the optional
+  `RESOURCE_SHEET_CSV_URL`.
 - `config.local.js` — your local copy of the token; gitignored. Create
   it before opening the HTML: `cp config.example.js config.local.js`
   then paste your `pk.` Mapbox public token in.
@@ -36,6 +40,60 @@ so the token can only be used from that origin.
   property in the brief and writes `geocoded.json`. Run it locally to
   refresh / validate the fallback coordinates baked into the HTML.
 - `assets/logos/` — bundled Resource logo set.
+
+## Live data from a Google Sheet
+
+The map pins **and** the sidebar cards can be driven from a published Google
+Sheet, so the brief updates without touching the code. If no sheet is
+configured (or it can't be reached), the page falls back to the data baked
+into `mission-bay-market-brief.html`, so it always renders.
+
+### 1. Create the sheet
+
+Import the starter data so the columns are already laid out:
+
+1. New Google Sheet → **File → Import → Upload** → `data/properties.sample.csv`
+   → *Replace current sheet*.
+2. Edit rows as the market changes. Each row is one property.
+
+### 2. Publish it
+
+**File → Share → Publish to web**, pick the tab, choose **CSV**, Publish.
+Copy the URL (it contains `/pub?...&output=csv`).
+
+> Published sheets are public-read and refresh on Google's cache (usually a
+> few minutes), so edits aren't always instant. The page is already public,
+> so no private data is exposed.
+
+### 3. Point the page at it
+
+Any one of these (checked in this order):
+
+- `window.RESOURCE_SHEET_CSV_URL = "…"` in `config.local.js` (local dev), or
+- set `BAKED_SHEET_CSV_URL` near the top of the data script in the HTML to
+  bake it into the deploy, or
+- append `#sheet=<url>` / `?sheet=<url>` to the page URL for a one-off.
+
+### Column layout
+
+| Column | Used for | Notes |
+| --- | --- | --- |
+| `id` | internal key | any unique string |
+| `type` | `you`, `avail`, or `comp` | `you` = the anchor pin (no card); `avail` → availability card; `comp` → comparable card |
+| `label` | pin + card badge | e.g. `PEAR`, `1`, `N` |
+| `address` | geocoded by Mapbox at load | the live pin position |
+| `tip` | map tooltip / popup | |
+| `offset_lng`, `offset_lat` | nudge overlapping pins apart | optional, decimal degrees |
+| `fallback_lng`, `fallback_lat` | coords if geocoding fails | optional but recommended |
+| `title`, `title_em` | card heading | `title_em` renders as the italic `· suffix` |
+| `tag`, `tag_class` | card tag chip | `tag_class` is blank, `new`, or `hot` |
+| `sub` | availability sub-line | `avail` rows only |
+| `s1k`/`s1v` … `s4k`/`s4v` | the four stat cells | key + value pairs; leave a pair blank to hide it |
+| `note` | footnote line | |
+
+Coloring is automatic: an `avail` card's first stat value is green; a `comp`
+card's stat whose key contains "rent" is gold. In `sub` and `note`, wrap text
+in `**double asterisks**` to highlight it (renders peacock/bold).
 
 ## Printing to PDF
 
