@@ -233,7 +233,7 @@
     position: relative;
   }
   .mk.you::after {
-    content: "YOU ARE HERE";
+    content: "STUDY CENTER";
     position: absolute;
     top: 100%; left: 50%; transform: translate(-50%, 6px);
     font-size: 8.5px; letter-spacing: 0.16em;
@@ -588,6 +588,52 @@
     border-right: 1px solid var(--peacock);
     opacity: 0.4;
   }
+
+  .brief-nav { display: none; }
+
+  @media screen and (max-width: 1099px) {
+    html, body { height: auto; background: var(--paper); }
+    .page { display: block; min-width: 0; height: auto; overflow: visible; }
+    header { grid-template-columns: 1fr; gap: 12px; padding: 20px; }
+    header .logo img { height: 26px; }
+    header .title, header .meta { text-align: left; }
+    header .title h1 { font-size: clamp(30px, 6vw, 40px); }
+    header .meta { font-size: 12px; }
+    .subhead { display: grid; gap: 8px; padding: 14px 20px; }
+    .subhead .anchor { font-size: 12px; }
+    .subhead .lede { font-size: 16px; }
+    .brief-nav { display: flex; flex-wrap: wrap; background: var(--paper); padding-inline: 8px; border-bottom: 1px solid var(--rule); }
+    .brief-nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; font-size: 14px; color: var(--peacock-deep); }
+    .body, .sidebar, footer { display: block; height: auto; }
+    .resizer { display: none; }
+    .map-wrap { border: 0; background: var(--paper); }
+    .map-frame { position: static; padding: 18px 20px 12px; }
+    .mapbox-map { position: relative; inset: auto; height: clamp(280px, 49svh, 480px); }
+    .map-legend { position: static; padding: 12px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 16px; border-width: 0 0 1px; font-size: 12px; }
+    .map-legend .legend-title { grid-column: 1 / -1; font-size: 16px; margin: 0; }
+    .mapboxgl-ctrl-group button { width: 44px; height: 44px; }
+    .panel { display: block; overflow: visible; padding: 20px; }
+    .panel-head, .card-head { position: static; flex-wrap: wrap; gap: 4px 12px; }
+    .panel-head { padding-bottom: 8px; }
+    .panel-title { font-size: 23px; }
+    .panel-meta, .card-tag, .stats .k { font-size: 11px; color: var(--ink-soft); }
+    .card { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 16px 0; }
+    .pin-num { width: 24px; height: 24px; font-size: 12px; }
+    .card-title { font-size: 20px; }
+    .card-title em { font-size: 16px; }
+    .card-tag { white-space: normal; }
+    .card-sub, .note, .stat .detail, .cta .cta-meta { font-size: 14px; line-height: 1.45; }
+    .stats { margin: 10px 0; gap: 10px; font-size: 15px; }
+    .market-stats { padding: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat .label { font-size: 11px; }
+    .cta { padding: 20px; }
+    .cta .cta-line { font-size: 20px; }
+  }
+
+  @media screen and (max-width: 599px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .market-stats { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -600,8 +646,8 @@
       <img src="assets/logos/resource-logo-full-horizontal-color-dark.png" alt="Resource Commercial Real Estate" />
     </div>
     <div class="title">
-      <div class="eyebrow">Relocation Brief · Mission Bay · 20–70k SF</div>
-      <h1>What's leasing <em>at your door</em></h1>
+      <div class="eyebrow">Market Brief · Mission Bay · 20–70k SF</div>
+      <h1>What's leasing <em>in Mission Bay</em></h1>
     </div>
     <div class="meta">
       <div><span class="label">As&nbsp;of</span> May 19, 2026</div>
@@ -612,19 +658,23 @@
 
   <!-- ============= SUBHEAD ============= -->
   <div class="subhead">
-    <div class="anchor"><span class="dot"></span> Anchor: <strong>1800 Owens</strong> <em style="color:var(--purple);font-style:italic">(departing)</em> · target <strong>20–70k SF</strong> · 10-min walk</div>
+    <div class="anchor"><span class="dot"></span> Study area: <strong>1800 Owens</strong> · size range <strong>20–70k SF</strong> · 10-min walk</div>
     <div class="lede">OpenAI just subleased 280k SF at 1800 Owens. These are the 20–70k options nearby and the deals around them.</div>
   </div>
+
+  <nav class="brief-nav" aria-label="Brief sections">
+    <a href="#market-map">Map</a><a href="#availability">Listings</a><a href="#comps">Comps</a><a href="#summary">Summary</a>
+  </nav>
 
   <!-- ============= BODY ============= -->
   <div class="body">
 
     <!-- =========== MAP =========== -->
-    <div class="map-wrap">
+    <div class="map-wrap" id="market-map">
 
       <div class="map-frame">
         <div class="submarket">Mission&nbsp;Bay <em>/</em> China&nbsp;Basin</div>
-        <div class="submarket-sub">A 10-minute radius from Pear Studio SF</div>
+        <div class="submarket-sub">A 10-minute radius from 1800 Owens</div>
       </div>
 
       <div id="map" class="mapbox-map"></div>
@@ -632,7 +682,7 @@
 
       <div class="map-legend">
         <span class="legend-title">Legend</span>
-        <div class="row"><span class="swatch you">●</span> <span>Your location · Pear Studio SF</span></div>
+        <div class="row"><span class="swatch you">●</span> <span>Study center · 1800 Owens</span></div>
         <div class="row"><span class="swatch avail">1</span> <span>Available now (1–7)</span></div>
         <div class="row"><span class="swatch comp">A</span> <span>Recent comparable lease (A–H)</span></div>
         <div class="row"><span class="swatch ring"></span> <span>5- &amp; 10-minute walk radius</span></div>
@@ -646,7 +696,7 @@
     <aside class="sidebar">
 
       <!-- ===== AVAILABLE NOW ===== -->
-      <section class="panel">
+      <section id="availability" class="panel">
         <div class="panel-head">
           <div class="panel-title"><span class="accent">Available</span> &nbsp;now</div>
           <div class="panel-meta">6 bldgs · ~358k SF in 20–70k</div>
@@ -687,7 +737,7 @@
                 <div class="stat-cell"><span class="k">Floor plate</span><span class="v">16–20k</span></div>
                 <div class="stat-cell"><span class="k">Ask</span><span class="v">Withheld</span></div>
               </div>
-              <div class="note">Pre-leasing now. The only ground-up new construction in your size.</div>
+              <div class="note">Pre-leasing now. The only ground-up new construction in this range.</div>
             </div>
           </div>
 
@@ -725,7 +775,7 @@
                 <div class="stat-cell"><span class="k">Floors</span><span class="v">2 (part), 3</span></div>
                 <div class="stat-cell"><span class="k">Ask</span><span class="v">Withheld</span></div>
               </div>
-              <div class="note">Floor 2 can be taken at 37k, or contiguous up to 87k if you grow.</div>
+              <div class="note">Floor 2 can be taken at 37k, or contiguous up to 87k.</div>
             </div>
           </div>
 
@@ -771,9 +821,9 @@
       </section>
 
       <!-- ===== RECENT COMPARABLES ===== -->
-      <section class="panel">
+      <section id="comps" class="panel">
         <div class="panel-head">
-          <div class="panel-title gold"><span class="accent">Comps</span> &nbsp;at your size</div>
+          <div class="panel-title gold"><span class="accent">Comps</span> &nbsp;in this range</div>
           <div class="panel-meta">5 leases · 235k SF · 20–70k band</div>
         </div>
         <div class="panel-list">
@@ -864,7 +914,7 @@
                 <div class="stat-cell"><span class="k">Start rent</span><span class="v gold">$78.72</span></div>
                 <div class="stat-cell"><span class="k">Free / TI</span><span class="v">0 mo · As-Is</span></div>
               </div>
-              <div class="note">Just under your size at 19k. Lab use, built out. 6-month extension, not a fresh deal.</div>
+              <div class="note">Just below the range at 19k. Lab use, built out. 6-month extension, not a fresh deal.</div>
             </div>
           </div>
 
@@ -875,7 +925,7 @@
   </div>
 
   <!-- ============= FOOTER ============= -->
-  <footer>
+  <footer id="summary">
     <div class="market-stats">
       <div class="stat">
         <div class="num">OpenAI · 280k</div>
@@ -884,17 +934,17 @@
       </div>
       <div class="stat">
         <div class="num">$75&nbsp;–&nbsp;$110</div>
-        <div class="label">Starting rents · in your size</div>
+        <div class="label">Starting rents · in this range</div>
         <div class="detail">Warriors $75 NNN at Mission Rock. General Catalyst $110 FS at Pier 70 B12. Nvidia's 45k SF deal in between, rent undisclosed.</div>
       </div>
       <div class="stat">
         <div class="num">5 · 235k SF</div>
-        <div class="label">Leased in your size · 8 quarters</div>
+        <div class="label">Leased in this range · 8 quarters</div>
         <div class="detail">Nvidia, General Catalyst, Warriors, Nudge, Nurix. Three of them at Mission Rock B.</div>
       </div>
       <div class="stat">
         <div class="num">~358k SF</div>
-        <div class="label">Available in your size · 6 bldgs</div>
+        <div class="label">Available in this range · 6 bldgs</div>
         <div class="detail">1800 Owens not counted. Alexandria reportedly reallocating <strong>500k+ SF</strong> of Mission Bay product toward AI. UCSF bought 409/499 Illinois from Alexandria for <strong>$767M</strong>.</div>
       </div>
     </div>
@@ -946,10 +996,10 @@
   // we geocode against Mapbox at page load. Fallback coords are baked in so
   // the map renders instantly and degrades gracefully if Mapbox is offline.
   const PROPERTIES = [
-    { id: "pear", type: "you",   label: "PEAR",
+    { id: "pear", type: "you",   label: "REF",
       q: "1800 Owens Street, San Francisco, CA 94158",
       fallback: [-122.39381, 37.76823],
-      tip: "Pear Studio SF · 1800 Owens St" },
+      tip: "Study center · 1800 Owens St" },
 
     // Availabilities (peacock circles 1–7)
     { id: "a1", type: "avail", label: "1",
@@ -1002,7 +1052,7 @@
       q: "1800 Owens Street, San Francisco, CA 94158",
       fallback: [-122.39381, 37.76823],
       offset: [0.0009, 0.0006],
-      tip: "Nudge · 29,544 SF sublease · 1800 Owens St (in your building)" },
+      tip: "Nudge · 29,544 SF sublease · 1800 Owens St" },
   ];
 
   const PEAR_INDEX = 0;
@@ -1136,7 +1186,7 @@
       center: PROPERTIES[PEAR_INDEX].lngLat,
       zoom: 14.4,
       attributionControl: true,
-      cooperativeGestures: false,
+      cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
     });
 
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
@@ -1167,7 +1217,7 @@
       addMarkers(map, PROPERTIES);
 
       const bounds = buildBounds(PROPERTIES);
-      map.fitBounds(bounds, { padding: { top: 80, right: 60, bottom: 90, left: 60 }, duration: 0 });
+      map.fitBounds(bounds, { padding: map.getContainer().clientWidth < 600 ? 36 : { top: 80, right: 60, bottom: 90, left: 60 }, duration: 0 });
 
       // Slight extra zoom out so walk rings show
       const z = map.getZoom();
